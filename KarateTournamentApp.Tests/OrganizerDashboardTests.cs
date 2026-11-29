@@ -454,7 +454,7 @@ public sealed class OrganizerDashboardTests
         Assert.True(category.IsFinished);
         Assert.Equal(Participant.Id, category.FinalResults[0].Participant.Id);
         var managerForResults = new IndividualCompetitionManagerViewModel(category, new WpfWindowService(), new WpfUiScheduler());
-        Assert.True(new ResultsViewModel(managerForResults).HasBracketWinner);
+        Assert.True(new ResultsViewModel(managerForResults, dialogs).HasBracketWinner);
 
         var folder = Path.Combine(Path.GetTempPath(), $"karate-grappling-{Guid.NewGuid():N}");
         var store = new JudgingSessionStore("test", folder);

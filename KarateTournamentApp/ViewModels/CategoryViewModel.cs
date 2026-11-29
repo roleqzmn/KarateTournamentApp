@@ -232,7 +232,7 @@ namespace KarateTournamentApp.ViewModels
                     competitionManager.Results.Add(result);
             }
 
-            var resultsViewModel = new ResultsViewModel(competitionManager);
+            var resultsViewModel = new ResultsViewModel(competitionManager, _dialogService);
             _windowService.ShowDialog(resultsViewModel, new WindowOptions
             {
                 Title = $"Wyniki - {_category.Name}",
@@ -330,7 +330,7 @@ namespace KarateTournamentApp.ViewModels
             if (teamDraft is not null)
                 competitionManager.RestoreTeamDraft(teamDraft);
             var scoreboardViewModel = new IndividualScoreboardViewModel(competitionManager);
-            var judgeViewModel = new IndividualJudgeViewModel(competitionManager, _windowService);
+            var judgeViewModel = new IndividualJudgeViewModel(competitionManager, _windowService, _dialogService);
 
             _windowService.ShowOrUpdate(PublicCompetitionDisplayKey, scoreboardViewModel, new WindowOptions
             {

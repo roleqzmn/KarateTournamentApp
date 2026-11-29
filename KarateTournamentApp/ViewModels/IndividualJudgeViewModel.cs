@@ -3,6 +3,7 @@ using System.Linq;
 using System.Windows.Input;
 using KarateTournamentApp.Models;
 using KarateTournamentApp.Commands;
+using KarateTournamentApp.Services.Dialogs;
 using KarateTournamentApp.Services.Navigation;
 
 namespace KarateTournamentApp.ViewModels
@@ -14,6 +15,7 @@ namespace KarateTournamentApp.ViewModels
     {
         private readonly IndividualCompetitionManagerViewModel _competitionManager;
         private readonly IWindowService _windowService;
+        private readonly IDialogService _dialogs;
 
         public IndividualCompetitionManagerViewModel CompetitionManager => _competitionManager;
 
@@ -45,10 +47,12 @@ namespace KarateTournamentApp.ViewModels
             }
         }
 
-        public IndividualJudgeViewModel(IndividualCompetitionManagerViewModel competitionManager, IWindowService windowService)
+        public IndividualJudgeViewModel(IndividualCompetitionManagerViewModel competitionManager, IWindowService windowService,
+            IDialogService dialogs)
         {
             _competitionManager = competitionManager;
             _windowService = windowService ?? throw new System.ArgumentNullException(nameof(windowService));
+            _dialogs = dialogs;
 
             AddScoreCommand = new RelayCommand(o => AddScore());
             RemoveLastScoreCommand = _competitionManager.RemoveLastJudgeScoreCommand;
@@ -73,7 +77,7 @@ namespace KarateTournamentApp.ViewModels
         private void ShowResults()
         {
             ResultsViewModel resultsViewModel;
-            try { resultsViewModel = new ResultsViewModel(_competitionManager); }
+            try { resultsViewModel = new ResultsViewModel(_competitionManager, _dialogs); }
             catch (OperationCanceledException) { return; }
             _windowService.ShowDialog(resultsViewModel, new WindowOptions
             {

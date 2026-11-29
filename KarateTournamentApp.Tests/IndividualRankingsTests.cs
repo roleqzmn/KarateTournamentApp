@@ -163,7 +163,7 @@ public class IndividualRankingsTests
         });
         Assert.Equal(new[] { second.Id, first.Id }, manager.GetTeamRankings().Select(result => result.Team.Id));
         Assert.Equal(1, windows.DialogCount);
-        Assert.Equal(second.Name, new ResultsViewModel(manager).Rankings[0].Name);
+        Assert.Equal(second.Name, new ResultsViewModel(manager, new KarateTournamentApp.Services.Dialogs.WpfDialogService()).Rankings[0].Name);
     }
 
     private sealed class TestScheduler : IUiScheduler
