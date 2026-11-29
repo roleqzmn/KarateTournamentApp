@@ -427,6 +427,9 @@ Title="Karate Tournament Manager" Height="917" Width="1524" Background="#F0F0F0"
                                                            Foreground="#C0392B"
                                                            FontWeight="Bold"
                                                            Visibility="{Binding HasBracketWinner, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                                <Button Content="Drabinka do druku" Command="{Binding ExportBracketCommand}"
+                                                        HorizontalAlignment="Left" Margin="0,5,0,0" Padding="8,4"
+                                                        Visibility="{Binding CanExportBracket, Converter={StaticResource BoolToVisibilityConverter}}"/>
                                             </StackPanel>
 
                                             <!-- Merge button -->

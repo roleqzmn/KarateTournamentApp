@@ -255,6 +255,17 @@ It uses the same mapping and ordering as `/api/tournament`. Related collections
 are loaded with split queries in a repeatable-read transaction for a consistent
 snapshot. This is a read operation; it does not claim or lock the category.
 
+## Print brackets and final classifications
+
+In the organizer panel, select a finished competition under **Konkurencje** and
+open **Wyniki**. **Klasyfikacja do druku** exports the saved ranking. For
+Kumite and Grappling, **Drabinka do druku** also exports the bracket with
+match results. The judge can export a drawn bracket from the judging window.
+
+Open the exported HTML in a browser and use Ctrl+P to print or save as PDF.
+The classification uses portrait A4. The bracket uses landscape A4, and
+large brackets show where the winner advances on the next sheet.
+
 ## Automated integration tests
 
 Start Docker Desktop (Linux containers), then run `dotnet test KarateTournament.Api.Tests`.

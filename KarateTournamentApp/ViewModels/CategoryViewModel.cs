@@ -3,6 +3,7 @@ using System.Windows.Threading;
 using KarateClassLibrary.Contracts;
 using KarateTournamentApp.Models;
 using KarateTournamentApp.Commands;
+using KarateTournamentApp.Services;
 using KarateTournamentApp.Services.Dialogs;
 using KarateTournamentApp.Services.Navigation;
 using KarateTournamentApp.Services.Scheduling;
@@ -43,12 +44,15 @@ namespace KarateTournamentApp.ViewModels
             DeleteCommand = new RelayCommand(o => RequestDelete(), o => IsEditable && CanDelete());
             InitializeBracketCommand = new RelayCommand(o => InitializeBracket(), o => IsEditable && CanInitializeBracket());
             ViewResultsCommand = new RelayCommand(o => ViewResults(), o => CanViewResults());
+            ExportBracketCommand = PrintHtmlDocument.ExportCommand(_dialogService, "drabinka.html",
+                () => BracketPrintExport.CreateHtml(_category), () => CanExportBracket);
         }
 
         public Category Category => _category;
         public string? ApiStatus { get; }
         public bool IsEditable => ApiStatus is null;
         public bool HasApiStatus => !IsEditable;
+        public bool CanExportBracket => BracketPrintExport.CanExport(_category);
 
         public string Name => _category.Name;
         public int ParticipantCount => _category.Participants.Count;
@@ -107,6 +111,7 @@ namespace KarateTournamentApp.ViewModels
         public ICommand DeleteCommand { get; }
         public ICommand InitializeBracketCommand { get; }
         public ICommand ViewResultsCommand { get; }
+        public ICommand ExportBracketCommand { get; }
 
         private void RequestMerge()
         {
@@ -202,6 +207,7 @@ namespace KarateTournamentApp.ViewModels
             OnPropertyChanged(nameof(SexDisplay));
             OnPropertyChanged(nameof(AgeRangeDisplay));
             OnPropertyChanged(nameof(HasBracketWinner));
+            OnPropertyChanged(nameof(CanExportBracket));
             OnPropertyChanged(nameof(BracketWinnerDisplay));
             OnPropertyChanged(nameof(Category));
         }
@@ -216,7 +222,7 @@ namespace KarateTournamentApp.ViewModels
             // Can view results if category is finished and has saved results
             return _category.IsFinished && (_category is TeamCategory teamCategory
                 ? teamCategory.TeamResults.Count > 0
-                : _category.FinalResults?.Count > 0 || _category.JudgingScores.Any());
+                : _category.FinalResults?.Count > 0 || _category.JudgingScores.Any() || CanExportBracket);
         }
 
         private void ViewResults()

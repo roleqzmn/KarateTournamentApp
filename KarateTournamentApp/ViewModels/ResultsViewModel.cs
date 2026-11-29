@@ -12,7 +12,9 @@ namespace KarateTournamentApp.ViewModels
         public string CategoryName => _competitionManager.Category.Name;
         public IReadOnlyList<KataPerformanceResult> Rankings { get; }
         public bool CanExportClassification => _competitionManager.Category.IsFinished && Rankings.Count > 0;
+        public bool CanExportBracket => BracketPrintExport.CanExport(_competitionManager.Category);
         public ICommand ExportClassificationCommand { get; }
+        public ICommand ExportBracketCommand { get; }
         public bool HasBracketWinner =>
             _competitionManager.Category.CategoryType.UsesMatchBracket()
             && _competitionManager.Category.BracketMatches.Any()
@@ -63,6 +65,8 @@ namespace KarateTournamentApp.ViewModels
             Rankings = _competitionManager.IsTeamKata ? _competitionManager.GetTeamRankings() : _competitionManager.GetFinalRankings();
             ExportClassificationCommand = PrintHtmlDocument.ExportCommand(dialogs, "klasyfikacja.html",
                 () => ClassificationPrintExport.CreateHtml(_competitionManager.Category, Rankings), () => CanExportClassification);
+            ExportBracketCommand = PrintHtmlDocument.ExportCommand(dialogs, "drabinka.html",
+                () => BracketPrintExport.CreateHtml(_competitionManager.Category), () => CanExportBracket);
         }
 
         private static string BuildResolutionSuffix(Match finalMatch)

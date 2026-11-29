@@ -32,6 +32,9 @@
                            Foreground="#95a5a6"
                            HorizontalAlignment="Center"
                            Margin="0,5,0,0"/>
+                <Button Content="Drabinka do druku" Command="{Binding ExportBracketCommand}"
+                        HorizontalAlignment="Center" Padding="12,6" Margin="0,10,0,0"
+                        Visibility="{Binding UsesMatchBracket, Converter={StaticResource BoolToVisibilityConverter}}"/>
             </StackPanel>
         </Border>
 

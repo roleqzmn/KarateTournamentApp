@@ -55,6 +55,8 @@
                 <WrapPanel HorizontalAlignment="Center" Margin="0,12,0,0">
                     <Button Content="Klasyfikacja do druku" Padding="12,6" Command="{Binding ExportClassificationCommand}"
                             Visibility="{Binding CanExportClassification, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                    <Button Content="Drabinka do druku" Padding="12,6" Margin="8,0,0,0" Command="{Binding ExportBracketCommand}"
+                            Visibility="{Binding CanExportBracket, Converter={StaticResource BoolToVisibilityConverter}}"/>
                 </WrapPanel>
             </StackPanel>
         </Border>

@@ -304,12 +304,19 @@ Ten projekt jest licencjonowany na licencji MIT - zobacz plik LICENSE dla szczeg
 
 Dla zgłoszeń błędów i próśb o funkcje, proszę używać strony GitHub Issues.
 
+## Wydruki drabinek i klasyfikacji
+
+W panelu organizatora wybierz zakończoną konkurencję i kliknij **Wyniki**.
+Stamtąd zapiszesz klasyfikację, a w Kumite i Grapplingu także drabinkę.
+Sędzia może zapisać drabinkę od razu po losowaniu z panelu sędziowania.
+Otwórz plik HTML w przeglądarce i użyj Ctrl+P, aby wydrukować na A4
+lub zapisać jako PDF.
+
 ## Plan Rozwoju
 
 Planowane przyszłe ulepszenia:
 - Drabinki podwójnej eliminacji
 - Format turnieju każdy z każdym
-- Funkcjonalność drukowania dla drabinek i wyników
 - Sieciowe wyświetlanie tablicy wyników
 - Aplikacja towarzysząca na telefon
 - Integracja nagrywania wideo

@@ -1,6 +1,7 @@
 ﻿using System.Windows.Input;
 using KarateTournamentApp.Models;
 using KarateTournamentApp.Commands;
+using KarateTournamentApp.Services;
 using KarateTournamentApp.Services.Dialogs;
 
 namespace KarateTournamentApp.ViewModels
@@ -49,6 +50,7 @@ namespace KarateTournamentApp.ViewModels
         public ICommand SetTimeCommand { get; }
         public ICommand FinishMatchCommand { get; }
         public ICommand NextMatchCommand { get; }
+        public ICommand ExportBracketCommand { get; }
 
         // Commands for other categories (Kata, Kumite, etc.)
         public ICommand AddJudgeScoreCommand { get; }
@@ -117,6 +119,8 @@ namespace KarateTournamentApp.ViewModels
 
             FinishMatchCommand = _competitionManager.FinishMatchCommand;
             NextMatchCommand = _competitionManager.NextMatchCommand;
+            ExportBracketCommand = PrintHtmlDocument.ExportCommand(_dialogService, "drabinka.html",
+                () => BracketPrintExport.CreateHtml(_competitionManager.Category), () => BracketPrintExport.CanExport(_competitionManager.Category));
 
             AddJudgeScoreCommand = new RelayCommand(o => AddJudgeScore(o));
 
