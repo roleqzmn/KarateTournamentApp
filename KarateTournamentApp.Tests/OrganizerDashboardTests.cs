@@ -229,15 +229,20 @@ public sealed class OrganizerDashboardTests
             responses.EnqueueJson(new TournamentScheduleDto(1, [taken]));
             responses.Enqueue(HttpStatusCode.NoContent);
             responses.Enqueue(HttpStatusCode.NoContent);
-            responses.EnqueueJson(snapshot with { Categories = [done, Category with { IsClaimed = true, ClaimedBy = taken.ClaimedBy }] });
+            var replacement = Participant with { Id = 42, FirstName = "Zaktualizowany" };
+            responses.EnqueueJson(new TournamentSnapshotDto([replacement],
+                [Category with { IsClaimed = true, ClaimedBy = taken.ClaimedBy, ParticipantIds = [replacement.Id] }]));
             responses.EnqueueJson(new JudgingCheckpointDto(null));
             await Assert.IsType<AsyncRelayCommand>(judge.StartNextScheduledCategoryCommand).ExecuteAsync();
 
             var claimIndex = responses.Requests.IndexOf($"/api/categories/{Category.Id}/claim");
             Assert.True(claimIndex >= 0);
+            Assert.Equal((HttpMethod.Get, $"/api/tournament?categoryId={Category.Id}"), responses.Operations[claimIndex + 1]);
             var claim = JsonSerializer.Deserialize<ClaimCategoryRequest>(responses.Bodies[claimIndex]!, JsonSerializerOptions.Web)!;
             Assert.Equal(reserved.SessionToken, claim.MatClaimToken);
             Assert.Equal(claim.SessionToken, judge.JudgeMatSession!.Token);
+            Assert.Equal(replacement.Id, Assert.Single(judge.JudgeMatSession.Category!.Participants).Id);
+            Assert.True(judge.Categories.Single(item => item.Category.Id == done.Id).Category.IsFinished);
             Assert.False(judge.StartNextScheduledCategoryCommand.CanExecute(null));
         }
         finally

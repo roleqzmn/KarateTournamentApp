@@ -42,7 +42,7 @@ public static class ParticipantEndpoints
         ApplyProfile(participant, request);
         await SaveParticipantsAsync([participant], groupBy, dbContext, cancellationToken);
 
-        return Results.Created($"/api/participants/{participant.Id}", ToDto(participant));
+        return Results.Created($"/api/participants/{participant.Id}", ParticipantReadModel.ToDto(participant));
     }
 
     private static async Task<IResult> UpdateParticipant(
@@ -67,7 +67,7 @@ public static class ParticipantEndpoints
         ApplyProfile(participant, request);
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return Results.Ok(ToDto(participant));
+        return Results.Ok(ParticipantReadModel.ToDto(participant));
     }
 
     private static async Task<IResult> ImportParticipants(
@@ -98,7 +98,7 @@ public static class ParticipantEndpoints
             return participant;
         }).ToArray();
         await SaveParticipantsAsync(participants, groupBy, dbContext, cancellationToken);
-        return Results.Json(participants.Select(ToDto).ToArray(), statusCode: StatusCodes.Status201Created);
+        return Results.Json(participants.Select(ParticipantReadModel.ToDto).ToArray(), statusCode: StatusCodes.Status201Created);
     }
 
     private static IResult? ValidateGrouping(CategoryGrouping? groupBy) =>
@@ -175,11 +175,10 @@ public static class ParticipantEndpoints
         CancellationToken cancellationToken)
     {
         var participant = await dbContext.Participants
-            .AsNoTracking()
-            .Include(participant => participant.CategoryTypes)
+            .WithProfile()
             .SingleOrDefaultAsync(participant => participant.Id == participantId, cancellationToken);
 
-        return participant is null ? Results.NotFound() : Results.Ok(ToDto(participant));
+        return participant is null ? Results.NotFound() : Results.Ok(ParticipantReadModel.ToDto(participant));
     }
 
     private static async Task<IResult> GetParticipantResults(
@@ -211,14 +210,4 @@ public static class ParticipantEndpoints
             row.CategoryId, row.Name, row.CategoryType, row.Rank,
             row.CategoryType.UsesMatchBracket() ? null : row.Score, row.TeamId, row.TeamName)).ToArray());
     }
-
-    private static ParticipantDto ToDto(Participant participant) => new(
-        participant.Id,
-        participant.FirstName,
-        participant.LastName,
-        participant.Age,
-        participant.Club,
-        participant.Belt,
-        participant.Sex,
-        participant.CategoryTypes.OrderBy(link => link.CategoryType).Select(link => link.CategoryType).ToArray());
 }

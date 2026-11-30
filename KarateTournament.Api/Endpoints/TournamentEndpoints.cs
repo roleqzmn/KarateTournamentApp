@@ -16,6 +16,7 @@ public static class TournamentEndpoints
     }
 
     private static async Task<IResult> GetTournamentSnapshot(
+        int? categoryId,
         TournamentDbContext dbContext,
         CancellationToken cancellationToken)
     {
@@ -23,32 +24,28 @@ public static class TournamentEndpoints
             IsolationLevel.RepeatableRead,
             cancellationToken);
 
-        var participants = await dbContext.Participants
-            .AsNoTracking()
-            .Include(participant => participant.CategoryTypes)
-            .OrderBy(participant => participant.Id)
-            .ToListAsync(cancellationToken);
-
-        var categories = await dbContext.Categories
-            .WithDetails()
+        var categoryQuery = dbContext.Categories.WithDetails();
+        if (categoryId is int id)
+            categoryQuery = categoryQuery.Where(category => category.Id == id);
+        var categories = (await categoryQuery
             .OrderBy(category => category.Id)
-            .ToListAsync(cancellationToken);
+            .ToListAsync(cancellationToken)).Select(CategoryReadModel.ToDto).ToArray();
 
-        var snapshot = new TournamentSnapshotDto(
-            participants.Select(participant => new ParticipantDto(
-                participant.Id,
-                participant.FirstName,
-                participant.LastName,
-                participant.Age,
-                participant.Club,
-                participant.Belt,
-                participant.Sex,
-                participant.CategoryTypes
-                    .OrderBy(link => link.CategoryType)
-                    .Select(link => link.CategoryType)
-                    .ToArray()))
-                .ToArray(),
-            categories.Select(CategoryReadModel.ToDto).ToArray());
+        var participantQuery = dbContext.Participants.WithProfile();
+        if (categoryId.HasValue)
+        {
+            if (categories.Length == 0)
+                return Results.NotFound();
+            var category = categories[0];
+            var participantIds = category.ParticipantIds
+                .Concat(category.Teams.SelectMany(team => team.MemberParticipantIds))
+                .Concat(category.FinalResults.Select(result => result.ParticipantId))
+                .Distinct().ToArray();
+            participantQuery = participantQuery.Where(participant => participantIds.Contains(participant.Id));
+        }
+
+        var participants = await participantQuery.OrderBy(participant => participant.Id).ToListAsync(cancellationToken);
+        var snapshot = new TournamentSnapshotDto(participants.Select(ParticipantReadModel.ToDto).ToArray(), categories);
 
         await transaction.CommitAsync(cancellationToken);
         return Results.Ok(snapshot);

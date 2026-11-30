@@ -93,6 +93,9 @@ verify the restored categories and results before using that database.
 `GET /api/tournament` returns all participants and categories, including ordered
 category members, belts, bracket matches, teams, final results, and judge scores.
 The endpoint reads these related records from one consistent database snapshot.
+With `GET /api/tournament?categoryId={id}`, it returns only that category and
+the participants referenced by its roster, teams or results. An unknown category
+returns 404. The judging station uses this scope after claiming a category.
 
 Start the API with its `https` launch profile. The organizer window loads the
 tournament on startup. In the judging window select **Pobierz turniej z API**.

@@ -80,7 +80,9 @@ public partial class MainViewModel
                     throw;
                 }
 
-                var snapshot = await _api.GetSnapshotAsync();
+                var currentSnapshot = _apiSnapshot;
+                var snapshot = currentSnapshot is null ? await _api.GetSnapshotAsync()
+                    : await _api.GetCategorySnapshotAsync(session.CategoryId);
                 var category = snapshot.Categories.Single(item => item.Id == session.CategoryId);
                 session.Category = TournamentSnapshotMapper.MapCategories(snapshot with { Categories = [category] }).Single().Category;
                 if (!CanJudge(session.Category))
@@ -92,7 +94,7 @@ public partial class MainViewModel
                 if (checkpoint.Checkpoint is { } saved)
                     JudgingCheckpointMapper.Restore(session, saved);
                 _sessions.Save(session);
-                ShowApiSnapshot(snapshot);
+                ShowApiSnapshot(currentSnapshot is null ? snapshot : MergeClaimedCategory(currentSnapshot, snapshot.Participants, category));
             }
             if (session.Category.IsFinished)
                 return;
@@ -121,6 +123,15 @@ public partial class MainViewModel
             IsLoading = false;
             RefreshJudgingSessions();
         }
+    }
+
+    private static TournamentSnapshotDto MergeClaimedCategory(TournamentSnapshotDto current,
+        IReadOnlyList<ParticipantDto> participants, CategoryDto category)
+    {
+        var refreshedIds = participants.Select(person => person.Id).ToHashSet();
+        return new TournamentSnapshotDto(
+            current.Participants.Where(person => !refreshedIds.Contains(person.Id)).Concat(participants).ToArray(),
+            current.Categories.Where(item => item.Id != category.Id).Append(category).OrderBy(item => item.Id).ToArray());
     }
 
     private void SaveJudgingCheckpoint(JudgingSession session, IndividualJudgeDraft? draft, TeamJudgeDraft? teamDraft)

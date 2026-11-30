@@ -18,9 +18,15 @@ internal sealed class TournamentApiClient(HttpClient httpClient, string? baseAdd
         RespectNullableAnnotations = true
     };
 
-    public async Task<TournamentSnapshotDto> GetSnapshotAsync(CancellationToken cancellationToken = default)
+    public Task<TournamentSnapshotDto> GetSnapshotAsync(CancellationToken cancellationToken = default) =>
+        GetSnapshotAsync("api/tournament", cancellationToken);
+
+    public Task<TournamentSnapshotDto> GetCategorySnapshotAsync(int categoryId, CancellationToken cancellationToken = default) =>
+        GetSnapshotAsync($"api/tournament?categoryId={categoryId}", cancellationToken);
+
+    private async Task<TournamentSnapshotDto> GetSnapshotAsync(string path, CancellationToken cancellationToken)
     {
-        var endpoint = GetEndpoint("api/tournament");
+        var endpoint = GetEndpoint(path);
         try
         {
             return await httpClient.GetFromJsonAsync<TournamentSnapshotDto>(

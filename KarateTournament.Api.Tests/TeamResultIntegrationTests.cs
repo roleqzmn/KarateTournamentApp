@@ -94,6 +94,23 @@ public partial class TournamentApiIntegrationTests
         Assert.Equal(memberId, Assert.Single(category.Teams.Single(team => team.Id == first.Id).MemberParticipantIds));
     }
 
+    [Fact]
+    public async Task ScopedTournamentSnapshotIncludesTeamMembersAndExcludesOtherCategories()
+    {
+        var (path, first, second, _) = await PrepareTeamsAsync();
+        var outsider = await CreateOrganizerParticipant("Ola");
+        await CreateOrganizerCategory([outsider.Id]);
+        var teamCategory = (await _client.GetFromJsonAsync<CategoryDto>(path))!;
+
+        var scoped = (await _client.GetFromJsonAsync<TournamentSnapshotDto>($"/api/tournament?categoryId={teamCategory.Id}"))!;
+
+        Assert.Equal(teamCategory.Id, Assert.Single(scoped.Categories).Id);
+        Assert.Equal(first.MemberParticipantIds.Concat(second.MemberParticipantIds).Order(),
+            scoped.Participants.Select(participant => participant.Id));
+        using var missing = await _client.GetAsync("/api/tournament?categoryId=2147483647");
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+    }
+
     private async Task<(string Path, TeamDto First, TeamDto Second, int MemberId)> PrepareTeamsAsync()
     {
         var first = await CreateOrganizerParticipant("Jan");
