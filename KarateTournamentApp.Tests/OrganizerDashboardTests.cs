@@ -488,6 +488,30 @@ public sealed class OrganizerDashboardTests
         }
     }
 
+    [Theory]
+    [InlineData("600", 600)]
+    [InlineData("10:00", 600)]
+    [InlineData("601", 180)]
+    [InlineData("10:01", 180)]
+    [InlineData("9:60", 180)]
+    public void JudgeTimerAppliesOneLimitToSecondsAndMinutes(string input, double expected)
+    {
+        var second = Participant with { Id = 2 };
+        var snapshot = new TournamentSnapshotDto([Participant, second],
+            [Category with { CategoryType = CategoryType.Kumite, ParticipantIds = [Participant.Id, second.Id] }]);
+        var category = TournamentSnapshotMapper.MapCategories(snapshot).Single().Category;
+        var dialogs = new ImportDialogs(string.Empty);
+        var manager = new CompetitionManagerViewModel(category, dialogs);
+        var panel = new ScoreboardJudgeViewModel(manager, dialogs);
+        panel.TimeInput = input;
+
+        Assert.True(panel.SetTimeCommand.CanExecute(null));
+        panel.SetTimeCommand.Execute(null);
+
+        var match = Assert.IsType<KarateTournamentApp.Models.ShobuSanbonMatch>(manager.CurrentMatch);
+        Assert.Equal(expected, match.TimeRemaining);
+    }
+
     private static async Task<MainViewModel> LoadAsync(
         HttpClient http, TestApi responses, bool judge = false, IDialogService? dialogs = null,
         JudgingSessionStore? sessionStore = null, TournamentSnapshotDto? snapshot = null, IWindowService? windows = null)

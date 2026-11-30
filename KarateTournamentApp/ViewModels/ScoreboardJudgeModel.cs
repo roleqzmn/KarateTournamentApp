@@ -14,6 +14,7 @@ namespace KarateTournamentApp.ViewModels
         private readonly CompetitionManagerViewModel _competitionManager;
         private readonly ScoreboardViewModel _scoreboardViewModel;
         private readonly IDialogService _dialogService;
+        private const int MaxManualTimeInSeconds = 600;
 
         public CompetitionManagerViewModel CompetitionManager => _competitionManager;
 
@@ -108,7 +109,7 @@ namespace KarateTournamentApp.ViewModels
 
             ToggleTimerCommand = new RelayCommand(o => ToggleTimer());
             ResetTimerCommand = new RelayCommand(o => ResetTimer());
-            SetTimeCommand = new RelayCommand(o => SetTime(o), o => CanSetTime(o));
+            SetTimeCommand = new RelayCommand(SetTime, CanSetTime);
 
             FinishMatchCommand = _competitionManager.FinishMatchCommand;
             NextMatchCommand = _competitionManager.NextMatchCommand;
@@ -176,65 +177,41 @@ namespace KarateTournamentApp.ViewModels
             }
         }
 
-        private bool CanSetTime(object parameter)
+        private bool CanSetTime(object? parameter) => _competitionManager.CurrentMatch is ShobuSanbonMatch
+            && (parameter is string || !string.IsNullOrWhiteSpace(TimeInput));
+
+        private void SetTime(object? parameter)
         {
-            if (_competitionManager.CurrentMatch is not ShobuSanbonMatch)
-                return false;
-            
-            // If parameter is provided (quick preset button)
-            if (parameter is string)
-                return true;
-            
-            // If manual input
-            return !string.IsNullOrWhiteSpace(TimeInput);
+            var input = parameter as string ?? TimeInput;
+            if (_competitionManager.CurrentMatch is not ShobuSanbonMatch match || string.IsNullOrWhiteSpace(input))
+                return;
+
+            if (!TryParseTime(input, out var seconds))
+            {
+                _dialogService.ShowMessage(
+                    "Podaj czas od 0 do 600 sekund lub w formacie MM:SS, maksymalnie 10:00.",
+                    "Nieprawidłowy czas", DialogButtons.Ok, DialogIcon.Warning);
+                return;
+            }
+
+            match.TimeRemaining = seconds;
+            match.IsRunning = false;
+            _scoreboardViewModel?.StopTimer();
+            TimeInput = string.Empty;
+            RefreshAll();
         }
 
-        private void SetTime(object parameter)
+        private static bool TryParseTime(string input, out double seconds)
         {
-            if (_competitionManager.CurrentMatch is ShobuSanbonMatch shobuMatch)
+            if (!double.TryParse(input, out seconds))
             {
-                string timeValue = parameter as string ?? TimeInput;
-                
-                if (string.IsNullOrWhiteSpace(timeValue))
-                    return;
-                
-                // Try to parse as seconds first
-                if (double.TryParse(timeValue, out double seconds))
-                {
-                    if (seconds >= 0 && seconds <= 600) // Max 10 minutes
-                    {
-                        shobuMatch.TimeRemaining = seconds;
-                        shobuMatch.IsRunning = false;
-                        _scoreboardViewModel?.StopTimer();
-                        TimeInput = string.Empty;
-                        RefreshAll();
-                        return;
-                    }
-                }
-                
-                // Try to parse as MM:SS format
-                var parts = timeValue.Split(':');
-                if (parts.Length == 2 && int.TryParse(parts[0], out int minutes) && int.TryParse(parts[1], out int secs))
-                {
-                    if (minutes >= 0 && minutes <= 10 && secs >= 0 && secs < 60)
-                    {
-                        double totalSeconds = minutes * 60 + secs;
-                        shobuMatch.TimeRemaining = totalSeconds;
-                        shobuMatch.IsRunning = false;
-                        _scoreboardViewModel?.StopTimer();
-                        TimeInput = string.Empty;
-                        RefreshAll();
-                        return;
-                    }
-                }
-                
-                // Invalid input
-                _dialogService.ShowMessage(
-                    "Nieprawidłowy format czasu!\nUżyj sekund (np. 180) lub MM:SS (np. 3:00)",
-                    "Błąd",
-                    DialogButtons.Ok,
-                    DialogIcon.Warning);
+                var parts = input.Split(':');
+                if (parts.Length != 2 || !int.TryParse(parts[0], out var minutes) || minutes < 0
+                    || !int.TryParse(parts[1], out var secondsPart) || secondsPart is < 0 or >= 60)
+                    return false;
+                seconds = minutes * 60d + secondsPart;
             }
+            return seconds is >= 0 and <= MaxManualTimeInSeconds;
         }
 
         private void RefreshAll()

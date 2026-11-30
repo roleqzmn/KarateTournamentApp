@@ -72,8 +72,6 @@ namespace KarateTournamentApp.ViewModels
 
         public ICommand NextMatchCommand { get; }
         public ICommand FinishMatchCommand { get; }
-        public ICommand StartOvertimeCommand { get; }
-        public ICommand SetTimeCommand { get; }
 
         public CompetitionManagerViewModel(Category category, IDialogService dialogService, bool preserveBracket = false)
         {
@@ -121,8 +119,6 @@ namespace KarateTournamentApp.ViewModels
 
             NextMatchCommand = new RelayCommand(o => MoveToNextMatch(), o => CanMoveToNextMatch());
             FinishMatchCommand = new RelayCommand(o => FinishCurrentMatch(), o => CurrentMatch != null && !CurrentMatch.IsFinished);
-            StartOvertimeCommand = new RelayCommand(o => StartOvertime(), o => CanStartOvertime());
-            SetTimeCommand = new RelayCommand(SetTime, o => CurrentMatch is ShobuSanbonMatch);
         }
 
         private int FindNextUnfinishedMatch()
@@ -224,14 +220,6 @@ namespace KarateTournamentApp.ViewModels
             }
         }
 
-        private bool CanStartOvertime()
-        {
-            return CurrentMatch is ShobuSanbonMatch match 
-                   && !match.IsFinished 
-                   && match.TimeRemaining <= 0
-                   && match.AkaScore == match.ShiroScore;
-        }
-
         private void StartOvertime()
         {
             if (CurrentMatch is ShobuSanbonMatch shobuMatch)
@@ -253,24 +241,6 @@ namespace KarateTournamentApp.ViewModels
                     "Dogrywka",
                     DialogButtons.Ok,
                     DialogIcon.Information);
-            }
-        }
-
-        private void SetTime(object parameter)
-        {
-            if (CurrentMatch is ShobuSanbonMatch shobuMatch)
-            {
-                if (parameter is string timeText && double.TryParse(timeText, out double seconds))
-                {
-                    if (seconds >= 0 && seconds <= 600) // Max 10 minutes
-                    {
-                        shobuMatch.TimeRemaining = seconds;
-                        shobuMatch.IsRunning = false; // Stop timer when manually setting time
-                        OnPropertyChanged(nameof(CurrentMatch));
-                        
-                        System.Diagnostics.Debug.WriteLine($"Time set to {seconds} seconds");
-                    }
-                }
             }
         }
 
