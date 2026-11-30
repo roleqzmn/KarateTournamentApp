@@ -44,16 +44,11 @@ namespace KarateTournamentApp.ViewModels
         public ICommand AddShiroChukokuCommand { get; }
         public ICommand RemoveShiroChukokuCommand { get; }
         public ICommand ToggleTimerCommand { get; }
-        public ICommand StartTimerCommand { get; }
-        public ICommand StopTimerCommand { get; }
         public ICommand ResetTimerCommand { get; }
         public ICommand SetTimeCommand { get; }
         public ICommand FinishMatchCommand { get; }
         public ICommand NextMatchCommand { get; }
         public ICommand ExportBracketCommand { get; }
-
-        // Commands for other categories (Kata, Kumite, etc.)
-        public ICommand AddJudgeScoreCommand { get; }
 
         public bool IsTimerRunning => _competitionManager.CurrentMatch is ShobuSanbonMatch match && match.IsRunning;
 
@@ -112,8 +107,6 @@ namespace KarateTournamentApp.ViewModels
             RemoveShiroChukokuCommand = new RelayCommand(o => AddPenalty(false, PenaltyType.Chukoku, -1));
 
             ToggleTimerCommand = new RelayCommand(o => ToggleTimer());
-            StartTimerCommand = new RelayCommand(o => StartTimer());
-            StopTimerCommand = new RelayCommand(o => StopTimer());
             ResetTimerCommand = new RelayCommand(o => ResetTimer());
             SetTimeCommand = new RelayCommand(o => SetTime(o), o => CanSetTime(o));
 
@@ -121,8 +114,6 @@ namespace KarateTournamentApp.ViewModels
             NextMatchCommand = _competitionManager.NextMatchCommand;
             ExportBracketCommand = PrintHtmlDocument.ExportCommand(_dialogService, "drabinka.html",
                 () => BracketPrintExport.CreateHtml(_competitionManager.Category), () => BracketPrintExport.CanExport(_competitionManager.Category));
-
-            AddJudgeScoreCommand = new RelayCommand(o => AddJudgeScore(o));
 
             // Subscribe to changes
             _competitionManager.PropertyChanged += (s, e) => RefreshAll();
@@ -244,11 +235,6 @@ namespace KarateTournamentApp.ViewModels
                     DialogButtons.Ok,
                     DialogIcon.Warning);
             }
-        }
-
-        private void AddJudgeScore(object parameter)
-        {
-            // Logic for adding judge scores in Kata/Kumite categories
         }
 
         private void RefreshAll()

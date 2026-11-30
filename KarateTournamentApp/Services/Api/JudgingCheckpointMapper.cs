@@ -1,5 +1,6 @@
 using System.IO;
 using KarateClassLibrary.Contracts;
+using KarateClassLibrary.Scoring;
 using KarateTournamentApp.Models;
 
 namespace KarateTournamentApp.Services.Api;

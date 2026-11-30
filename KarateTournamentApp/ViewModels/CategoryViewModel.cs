@@ -1,6 +1,7 @@
 using System.Windows.Input;
 using System.Windows.Threading;
 using KarateClassLibrary.Contracts;
+using KarateClassLibrary.Scoring;
 using KarateTournamentApp.Models;
 using KarateTournamentApp.Commands;
 using KarateTournamentApp.Services;

@@ -1,4 +1,4 @@
-using KarateTournamentApp.Models;
+using KarateClassLibrary.Scoring;
 using Xunit;
 
 namespace KarateTournamentApp.Tests;

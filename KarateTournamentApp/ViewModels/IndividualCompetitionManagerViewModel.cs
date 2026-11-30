@@ -5,6 +5,7 @@ using System.Linq;
 using System.Windows.Input;
 using KarateClassLibrary.Contracts;
 using KarateTournamentApp.Models;
+using KarateClassLibrary.Scoring;
 using KarateTournamentApp.Commands;
 using KarateTournamentApp.Services.Navigation;
 using KarateTournamentApp.Services.Scheduling;
@@ -85,7 +86,6 @@ namespace KarateTournamentApp.ViewModels
 
         public ICommand NextParticipantCommand { get; }
         public ICommand FinishParticipantCommand { get; }
-        public ICommand AddJudgeScoreCommand { get; }
         public ICommand RemoveLastJudgeScoreCommand { get; }
 
         public IndividualCompetitionManagerViewModel(
@@ -107,7 +107,6 @@ namespace KarateTournamentApp.ViewModels
 
             NextParticipantCommand = new RelayCommand(o => MoveToNextParticipant(), o => CanMoveToNext());
             FinishParticipantCommand = new RelayCommand(o => FinishCurrentParticipant(), o => CanFinishParticipant());
-            AddJudgeScoreCommand = new RelayCommand(AddJudgeScore);
             RemoveLastJudgeScoreCommand = new RelayCommand(o => RemoveLastScore(), o => JudgeScores.Any());
         }
 
@@ -152,15 +151,10 @@ namespace KarateTournamentApp.ViewModels
             }
         }
 
-        private void AddJudgeScore(object parameter)
-        {
-            TryAddScore(parameter as string);
-        }
-
         internal bool TryAddScore(string? input)
         {
             if (CurrentEntrant is null || !decimal.TryParse(input, out var score) || score is < 0 or > 10
-                || (_requireEveryParticipant && !KarateClassLibrary.Scoring.JudgingScoreCalculator.IsValidJudgeNote(score)))
+                || (_requireEveryParticipant && !JudgingScoreCalculator.IsValidJudgeNote(score)))
                 return false;
             JudgeScores.Add(score);
             OnPropertyChanged(nameof(FinalScore));
