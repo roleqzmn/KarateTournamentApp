@@ -1,7 +1,5 @@
 ﻿using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Runtime.InteropServices.JavaScript;
-using System.Security.Policy;
 using System.Text;
 using System.Text.Json.Serialization;
 
@@ -125,7 +123,7 @@ namespace KarateTournamentApp.Models
 
             if (size <= 2)
             {
-                var singleMatch = new Match();
+                var singleMatch = CreateBracketMatch();
                 BracketMatches.Add(singleMatch);
                 if (size >= 1)
                 {
@@ -143,10 +141,11 @@ namespace KarateTournamentApp.Models
             while (participantSlots < size) participantSlots *= 2;
 
             int totalMatches = participantSlots - 1;
-            int firstRoundStart = participantSlots / 2 - 1;
+            int firstRoundMatchCount = participantSlots / 2;
+            int firstRoundStart = firstRoundMatchCount - 1;
             for (int j = 0; j < totalMatches; j++)
             {
-                BracketMatches.Add(new Match());
+                BracketMatches.Add(CreateBracketMatch());
             }
 
             var shuffledParticipants = GetShuffledParticipants();
@@ -154,7 +153,6 @@ namespace KarateTournamentApp.Models
             for (int i = 0; i < size; i++)
             {
                 // Fill every first-round match before adding opponents to avoid empty branches.
-                int firstRoundMatchCount = participantSlots / 2;
                 int bracketIndex = firstRoundStart + (i % firstRoundMatchCount);
                 if (i < firstRoundMatchCount)
                 {
@@ -178,6 +176,8 @@ namespace KarateTournamentApp.Models
                 }
             }
         }
+
+        protected virtual Match CreateBracketMatch() => new();
 
         protected Participant[] GetShuffledParticipants()
         {
@@ -200,70 +200,7 @@ namespace KarateTournamentApp.Models
         public ShobuSanbonCategory() : base()
         {
         }
-        /// <summary>
-        /// Initializes a bracket, semi-randomly
-        /// </summary>
-        public override void InitializeBracket()
-        {
-            BracketMatches = new List<Match>();
-            var size = Participants.Count;
-
-            if (size <= 2)
-            {
-                var singleMatch = new ShobuSanbonMatch();
-                BracketMatches.Add(singleMatch);
-
-                if (size >= 1)
-                {
-                    singleMatch.Aka = Participants[0].Id;
-                }
-                if (size >= 2)
-                {
-                    singleMatch.Shiro = Participants[1].Id;
-                }
-
-                return;
-            }
-
-            int participantSlots = 1;
-            while (participantSlots < size) participantSlots *= 2;
-
-            int totalMatches = participantSlots - 1;
-            int firstRoundStart = participantSlots / 2 - 1;
-            for (int j = 0; j < totalMatches; j++)
-            {
-                BracketMatches.Add(new ShobuSanbonMatch());
-            }
-
-            var shuffledParticipants = GetShuffledParticipants();
-
-            for (int i = 0; i < size; i++)
-            {
-                // Fill every first-round match before adding opponents to avoid empty branches.
-                int firstRoundMatchCount = participantSlots / 2;
-                int bracketIndex = firstRoundStart + (i % firstRoundMatchCount);
-                if (i < firstRoundMatchCount)
-                {
-                    BracketMatches[bracketIndex].Aka = shuffledParticipants[i].Id;
-                }
-                else
-                {
-                    BracketMatches[bracketIndex].Shiro = shuffledParticipants[i].Id;
-                }
-            }
-
-            for (int i = firstRoundStart; i < totalMatches; i++)
-            {
-                var match = BracketMatches[i];
-                bool hasBye = match.Aka.HasValue ^ match.Shiro.HasValue;
-                if (hasBye)
-                {
-                    match.WinnerId = match.Aka ?? match.Shiro;
-                    match.IsFinished = true;
-                    PromoteWinner(i);
-                }
-            }
-        }
+        protected override Match CreateBracketMatch() => new ShobuSanbonMatch();
     }
 
     public class TeamCategory : Category
