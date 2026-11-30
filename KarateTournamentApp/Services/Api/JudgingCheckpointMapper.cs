@@ -21,7 +21,10 @@ internal static class JudgingCheckpointMapper
         if (!category.CategoryType.UsesMatchBracket())
             return new(category.IsFinished, session.Draft ?? IndividualJudgeDraft.Empty, null, ranking);
 
-        var matches = category.BracketMatches.Select((entry, index) =>
+        return new(category.IsFinished, null, CaptureBracket(category), ranking);
+    }
+
+    internal static MatchDto[] CaptureBracket(Category category) => category.BracketMatches.Select((entry, index) =>
         {
             if (entry is not ShobuSanbonMatch match)
                 throw new InvalidDataException("Lokalna drabinka zawiera nieobsługiwaną walkę.");
@@ -30,8 +33,6 @@ internal static class JudgingCheckpointMapper
                 match.TimeRemaining, match.AtenaiAka, match.AtenaiShiro, match.ChukokuAka, match.ChukokuShiro,
                 false, match.SenshuEnabled, match.HasSenshuAka, match.HasSenshuShiro, match.IsInOvertime, match.OvertimeCount);
         }).ToArray();
-        return new(category.IsFinished, null, matches, ranking);
-    }
 
     public static void Restore(JudgingSession session, JudgingCheckpoint checkpoint)
     {

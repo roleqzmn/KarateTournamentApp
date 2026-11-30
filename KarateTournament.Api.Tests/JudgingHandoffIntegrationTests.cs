@@ -114,6 +114,34 @@ public partial class TournamentApiIntegrationTests
     }
 
     [Fact]
+    public async Task HandoffRejectsAnIncorrectPromotionAndKeepsTheCategoryClaimed()
+    {
+        var (id, token, participants) = await PrepareBracket(4);
+        var path = $"/api/categories/{id}";
+        MatchDto[] bracket =
+        [
+            CreateMatch(0, participants[1], null, null),
+            CreateMatch(1, participants[0], participants[1], participants[0]),
+            CreateMatch(2, participants[2], participants[3], null)
+        ];
+        using var rejected = await _client.PostAsJsonAsync($"{path}/handoff/save",
+            new SaveJudgingHandoffRequest(token, new(false, null, bracket, null)));
+        Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+        var category = (await _client.GetFromJsonAsync<CategoryDto>(path))!;
+        Assert.True(category.IsClaimed);
+        Assert.False(category.HasJudgingCheckpoint);
+
+        bracket[0] = bracket[0] with { AkaParticipantId = participants[0] };
+        using var accepted = await _client.PostAsJsonAsync($"{path}/handoff/save",
+            new SaveJudgingHandoffRequest(token, new(false, null, bracket, null)));
+        Assert.Equal(HttpStatusCode.NoContent, accepted.StatusCode);
+
+        static MatchDto CreateMatch(int position, int aka, int? shiro, int? winner) =>
+            new(position + 1, position, aka, shiro, winner, 0, 0, winner.HasValue,
+                false, 180, 0, 0, 0, 0, false, true, false, false, false, 0);
+    }
+
+    [Fact]
     public async Task StartupAddsHandoffTableWithoutChangingExistingCategories()
     {
         var participant = await CreateOrganizerParticipant("Jan");

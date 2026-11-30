@@ -53,7 +53,13 @@ public sealed record MatchDto(
     bool HasSenshuAka,
     bool HasSenshuShiro,
     bool IsInOvertime,
-    int OvertimeCount);
+    int OvertimeCount)
+{
+    public KumiteMatchResultRequest ToResultRequest() => new(
+        BracketPosition, AkaParticipantId, ShiroParticipantId, WinnerParticipantId, AkaScore, ShiroScore,
+        IsDisqualification, TimeRemaining, AtenaiAka, AtenaiShiro, ChukokuAka, ChukokuShiro,
+        SenshuEnabled, HasSenshuAka, HasSenshuShiro, IsInOvertime, OvertimeCount);
+}
 
 public sealed record TeamDto(
     int Id,

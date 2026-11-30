@@ -12,8 +12,16 @@ public static class KumiteResultValidator
             || ranking.Distinct().Count() != ranking.Length)
             return "Matches must not be null and ranked participant IDs must be positive and unique.";
         var ordered = matches.OrderBy(match => match.BracketPosition).ToArray();
+        var error = ValidateBracket(ordered, ranking, isComplete: true);
+        if (error is not null)
+            return error;
+        return ordered[0].WinnerParticipantId == ranking[0] ? null : "The final winner must rank first.";
+    }
+
+    internal static string? ValidateBracket(KumiteMatchResultRequest[] ordered, int[] roster, bool isComplete)
+    {
         // Complete binary tree in heap order: root 0, children 2*i+1 and 2*i+2.
-        if ((ordered.Length & (ordered.Length + 1)) != 0
+        if (ordered.Length == 0 || (ordered.Length & (ordered.Length + 1)) != 0
             || !ordered.Select(match => match.BracketPosition).SequenceEqual(Enumerable.Range(0, ordered.Length)))
             return "Bracket positions must form a complete binary tree, numbered consecutively from zero.";
         foreach (var match in ordered)
@@ -25,11 +33,11 @@ public static class KumiteResultValidator
                 return "Scores, penalties and time must be valid; both sides cannot hold senshu.";
             if (match.AkaParticipantId.HasValue && match.AkaParticipantId == match.ShiroParticipantId)
                 return "A participant cannot fight themselves.";
-            var hasParticipant = match.AkaParticipantId.HasValue || match.ShiroParticipantId.HasValue;
-            if (hasParticipant != match.WinnerParticipantId.HasValue
-                || (hasParticipant && match.WinnerParticipantId != match.AkaParticipantId
-                    && match.WinnerParticipantId != match.ShiroParticipantId))
-                return "Every populated match must have a winner who fought in that match.";
+            if (match.WinnerParticipantId is int winner && winner != match.AkaParticipantId && winner != match.ShiroParticipantId)
+                return "The winner must have fought in that match.";
+            if (isComplete && !match.WinnerParticipantId.HasValue
+                && (match.AkaParticipantId.HasValue || match.ShiroParticipantId.HasValue))
+                return "Every populated match must have a winner.";
             if ((!match.AkaParticipantId.HasValue && (match.AkaScore != 0 || match.AtenaiAka != 0
                     || match.ChukokuAka != 0 || match.HasSenshuAka))
                 || (!match.ShiroParticipantId.HasValue && (match.ShiroScore != 0 || match.AtenaiShiro != 0
@@ -46,9 +54,7 @@ public static class KumiteResultValidator
         }
         var startingIds = ordered.Skip(ordered.Length / 2)
             .SelectMany(match => new[] { match.AkaParticipantId, match.ShiroParticipantId })
-            .Where(id => id.HasValue).Select(id => id!.Value).Order();
-        if (!startingIds.SequenceEqual(ranking.Order()) || ordered[0].WinnerParticipantId != ranking[0])
-            return "Each ranked participant must start exactly once; the final winner must rank first.";
-        return null;
+            .OfType<int>().Order();
+        return startingIds.SequenceEqual(roster.Order()) ? null : "Each participant must start exactly once.";
     }
 }

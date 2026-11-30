@@ -3,6 +3,7 @@ using KarateClassLibrary;
 using KarateClassLibrary.Contracts;
 using KarateClassLibrary.Scoring;
 using KarateTournament.Api.Access;
+using KarateTournament.Api.Contracts;
 using KarateTournament.Api.Data;
 using KarateTournament.Api.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -165,30 +166,15 @@ internal static class JudgingHandoffEndpoints
 
     private static bool ValidBracket(int[] roster, JudgingCheckpoint checkpoint)
     {
-        if (checkpoint.Bracket is not { Length: > 0 } matches || (matches.Length & (matches.Length + 1)) != 0)
+        if (checkpoint.Bracket is not { Length: > 0 } matches
+            || matches.Any(match => match is null || match.IsRunning || match.IsFinished != match.WinnerParticipantId.HasValue)
+            || KumiteResultValidator.ValidateBracket(matches.Select(match => match.ToResultRequest()).ToArray(),
+                roster, checkpoint.IsCompleteLocally) is not null)
             return false;
-        var participants = roster.ToHashSet();
-        for (var i = 0; i < matches.Length; i++)
-        {
-            var match = matches[i];
-            if (match is null || match.BracketPosition != i || match.IsRunning
-                || match.AkaScore < 0 || match.ShiroScore < 0 || !double.IsFinite(match.TimeRemaining) || match.TimeRemaining < 0
-                || match.AtenaiAka < 0 || match.AtenaiShiro < 0 || match.ChukokuAka < 0 || match.ChukokuShiro < 0
-                || match.OvertimeCount < 0 || (match.HasSenshuAka && match.HasSenshuShiro)
-                || (match.AkaParticipantId is int aka && (!participants.Contains(aka) || aka == match.ShiroParticipantId))
-                || (match.ShiroParticipantId is int shiro && !participants.Contains(shiro))
-                || (match.WinnerParticipantId is int winner && (!match.IsFinished
-                    || (winner != match.AkaParticipantId && winner != match.ShiroParticipantId))))
-                return false;
-        }
 
-        var startingParticipants = matches.Skip(matches.Length / 2)
-            .SelectMany(match => new[] { match.AkaParticipantId, match.ShiroParticipantId })
-            .OfType<int>().Order();
-        return startingParticipants.SequenceEqual(roster.Order())
-            && (checkpoint.IsCompleteLocally
-                ? checkpoint.RankedParticipantIds is { Length: > 0 } ranking && matches[0].WinnerParticipantId == ranking[0]
-                : !matches[0].IsFinished);
+        return checkpoint.IsCompleteLocally
+            ? checkpoint.RankedParticipantIds is { Length: > 0 } ranking && matches[0].WinnerParticipantId == ranking[0]
+            : !matches[0].IsFinished;
     }
 
     private static IResult Conflict() => Results.Problem(statusCode: 409,

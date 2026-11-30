@@ -176,15 +176,7 @@ public partial class MainViewModel
 
             if (category.CategoryType.UsesMatchBracket())
             {
-                var matches = category.BracketMatches.Select((item, position) =>
-                {
-                    if (item is not ShobuSanbonMatch match)
-                        throw new InvalidDataException("Lokalna drabinka zawiera nieobsługiwaną walkę.");
-                    return new KumiteMatchResultRequest(position, match.Aka, match.Shiro, match.WinnerId,
-                        match.AkaScore, match.ShiroScore, match.IsDisqualification, match.TimeRemaining,
-                        match.AtenaiAka, match.AtenaiShiro, match.ChukokuAka, match.ChukokuShiro,
-                        match.SenshuEnabled, match.HasSenshuAka, match.HasSenshuShiro, match.IsInOvertime, match.OvertimeCount);
-                }).ToArray();
+                var matches = JudgingCheckpointMapper.CaptureBracket(category).Select(match => match.ToResultRequest()).ToArray();
                 var ranking = category.FinalResults.Select(result => result.Participant.Id).ToArray();
                 await _api!.SubmitBracketResultsAsync(session.CategoryId, category.CategoryType, new(session.Token, matches, ranking));
             }
