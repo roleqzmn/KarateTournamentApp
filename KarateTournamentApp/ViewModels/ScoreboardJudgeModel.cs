@@ -66,9 +66,7 @@ namespace KarateTournamentApp.ViewModels
 
                 if (_competitionManager.CurrentMatch is ShobuSanbonMatch shobuMatch)
                 {
-                    var minutes = (int)(shobuMatch.TimeRemaining / 60);
-                    var seconds = (int)(shobuMatch.TimeRemaining % 60);
-                    return $"{minutes:D2}:{seconds:D2}";
+                    return ScoreboardViewModel.FormatTime(shobuMatch.TimeRemaining);
                 }
 
                 return "--:--";
@@ -111,7 +109,12 @@ namespace KarateTournamentApp.ViewModels
             ResetTimerCommand = new RelayCommand(o => ResetTimer());
             SetTimeCommand = new RelayCommand(SetTime, CanSetTime);
 
-            FinishMatchCommand = _competitionManager.FinishMatchCommand;
+            var finishMatch = _competitionManager.FinishMatchCommand;
+            FinishMatchCommand = new RelayCommand(parameter =>
+            {
+                _scoreboardViewModel?.RefreshClock();
+                finishMatch.Execute(parameter);
+            }, finishMatch.CanExecute);
             NextMatchCommand = _competitionManager.NextMatchCommand;
             ExportBracketCommand = PrintHtmlDocument.ExportCommand(_dialogService, "drabinka.html",
                 () => BracketPrintExport.CreateHtml(_competitionManager.Category), () => BracketPrintExport.CanExport(_competitionManager.Category));
@@ -126,18 +129,25 @@ namespace KarateTournamentApp.ViewModels
                     {
                         OnPropertyChanged(nameof(TimeDisplay));
                     }
+                    else if (e.PropertyName == nameof(ScoreboardViewModel.IsTimerRunning))
+                    {
+                        OnPropertyChanged(nameof(IsTimerRunning));
+                        OnPropertyChanged(nameof(TimerToggleText));
+                    }
                 };
             }
         }
 
         private void AddPoint(bool isAka, int points)
         {
+            _scoreboardViewModel?.RefreshClock();
             _competitionManager.UpdateMatchScore(isAka, points);
             RefreshAll();
         }
 
         private void AddPenalty(bool isAka, PenaltyType penaltyType, int change)
         {
+            _scoreboardViewModel?.RefreshClock();
             _competitionManager.UpdatePenalty(isAka, penaltyType, change);
             RefreshAll();
         }

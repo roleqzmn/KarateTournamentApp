@@ -1,5 +1,5 @@
 ﻿using System;
-using System.Timers;
+using System.Windows.Threading;
 using KarateTournamentApp.Models;
 
 namespace KarateTournamentApp.ViewModels
@@ -10,7 +10,11 @@ namespace KarateTournamentApp.ViewModels
     public class ScoreboardViewModel : ViewModelBase
     {
         private readonly CompetitionManagerViewModel _competitionManager;
-        private readonly System.Timers.Timer _timer;
+        private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(100) };
+        private readonly TimeProvider _clock;
+        private ShobuSanbonMatch? _runningMatch;
+        private long _startedAt;
+        private double _startingSeconds;
 
         public CompetitionManagerViewModel CompetitionManager => _competitionManager;
 
@@ -28,9 +32,7 @@ namespace KarateTournamentApp.ViewModels
             {
                 if (_competitionManager.CurrentMatch is ShobuSanbonMatch shobuMatch)
                 {
-                    var minutes = (int)(shobuMatch.TimeRemaining / 60);
-                    var seconds = (int)(shobuMatch.TimeRemaining % 60);
-                    return $"{minutes:D2}:{seconds:D2}";
+                    return FormatTime(shobuMatch.TimeRemaining);
                 }
                 return "";
             }
@@ -52,49 +54,74 @@ namespace KarateTournamentApp.ViewModels
         public bool ShiroHansoku => ShiroAtenai >= 3 || ShiroChukoku >= 4;
 
         public bool UsesMatchBracket => _competitionManager.UsesMatchBracket;
+        public bool IsTimerRunning => _runningMatch is { IsRunning: true };
 
         public ScoreboardViewModel(CompetitionManagerViewModel competitionManager)
+            : this(competitionManager, TimeProvider.System)
         {
-            _competitionManager = competitionManager;
-
-            if (UsesMatchBracket)
-            {
-                _timer = new System.Timers.Timer(100); // Update every 100ms
-                _timer.Elapsed += OnTimerElapsed;
-            }
-
-            // Subscribe to changes in competition manager
-            _competitionManager.PropertyChanged += (s, e) => RefreshAll();
         }
 
-        private void OnTimerElapsed(object sender, ElapsedEventArgs e)
+        internal ScoreboardViewModel(CompetitionManagerViewModel competitionManager, TimeProvider clock)
         {
-            if (_competitionManager.CurrentMatch is ShobuSanbonMatch shobuMatch && shobuMatch.IsRunning)
-            {
-                shobuMatch.TimeRemaining = Math.Max(0, shobuMatch.TimeRemaining - 0.1);
-                OnPropertyChanged(nameof(TimeDisplay));
+            _competitionManager = competitionManager;
+            _clock = clock;
+            _timer.Tick += (_, _) => RefreshClock();
 
-                if (shobuMatch.TimeRemaining <= 0)
-                {
-                    StopTimer();
-                }
-            }
+            _competitionManager.PropertyChanged += (_, _) =>
+            {
+                if (_runningMatch is { } match
+                    && (!ReferenceEquals(match, _competitionManager.CurrentMatch) || !match.IsRunning))
+                    ClearTimer();
+                RefreshAll();
+            };
+        }
+
+        internal static string FormatTime(double remaining)
+        {
+            var displaySeconds = (int)Math.Ceiling(remaining);
+            return $"{displaySeconds / 60:D2}:{displaySeconds % 60:D2}";
+        }
+
+        internal void RefreshClock()
+        {
+            if (_runningMatch is not { IsRunning: true } match)
+                return;
+
+            match.TimeRemaining = Math.Max(0, _startingSeconds - _clock.GetElapsedTime(_startedAt).TotalSeconds);
+            if (match.TimeRemaining == 0)
+                ClearTimer();
+            OnPropertyChanged(nameof(TimeDisplay));
         }
 
         public void StartTimer()
         {
-            if (_competitionManager.CurrentMatch is ShobuSanbonMatch shobuMatch)
-            {
-                shobuMatch.IsRunning = true;
-                _timer?.Start();
-            }
+            if (IsTimerRunning || _competitionManager.CurrentMatch is not ShobuSanbonMatch
+                { IsFinished: false, TimeRemaining: > 0 } match)
+                return;
+
+            _runningMatch = match;
+            _startedAt = _clock.GetTimestamp();
+            _startingSeconds = match.TimeRemaining;
+            match.IsRunning = true;
+            _timer.Start();
+            OnPropertyChanged(nameof(IsTimerRunning));
         }
 
         public void StopTimer()
         {
-            _timer?.Stop();
-            if (_competitionManager.CurrentMatch is ShobuSanbonMatch shobuMatch)
-                shobuMatch.IsRunning = false;
+            RefreshClock();
+            ClearTimer();
+            OnPropertyChanged(nameof(TimeDisplay));
+        }
+
+        private void ClearTimer()
+        {
+            _timer.Stop();
+            if (_runningMatch is not { } match)
+                return;
+            _runningMatch = null;
+            match.IsRunning = false;
+            OnPropertyChanged(nameof(IsTimerRunning));
         }
 
         private void RefreshAll()

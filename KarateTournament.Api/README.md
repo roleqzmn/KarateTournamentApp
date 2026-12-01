@@ -432,7 +432,9 @@ The server assigns database match IDs. All timers are stored stopped.
 Positions form a complete binary tree (final at 0, children at 2*i+1 and 2*i+2).
 Every category participant starts exactly once in the leaves. Winners must advance
 to the correct parent slot, and the final winner must rank first. Empty subtrees
-and byes are allowed. Remaining ranking order is the local judge's decision.
+and byes are allowed. WPF ranks the winner first, then orders entrants by
+the furthest round they reached. Within the same round it uses total points
+and then name. The API stores the submitted order.
 As in WPF, the result score is N-rank+1, not the sum of fight points; points remain
 on individual matches. Refereeing decisions are not recalculated by the server.
 

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Numerics;
 using System.Windows.Input;
 using KarateTournamentApp.Models;
 using KarateTournamentApp.Commands;
@@ -456,30 +457,25 @@ namespace KarateTournamentApp.ViewModels
                 return;
             }
 
-            var totalPoints = new Dictionary<int, int>();
-            foreach (var participant in _category.Participants)
+            var standings = _category.Participants.ToDictionary(p => p.Id, _ => (RoundDepth: int.MaxValue, Points: 0));
+            for (var position = 0; position < _category.BracketMatches.Count; position++)
             {
-                totalPoints[participant.Id] = 0;
-            }
+                var match = _category.BracketMatches[position];
+                if (!match.IsFinished)
+                    continue;
 
-            foreach (var match in _category.BracketMatches.Where(m => m.IsFinished))
-            {
-                if (match.Aka.HasValue && totalPoints.ContainsKey(match.Aka.Value))
-                {
-                    totalPoints[match.Aka.Value] += match.AkaScore;
-                }
-
-                if (match.Shiro.HasValue && totalPoints.ContainsKey(match.Shiro.Value))
-                {
-                    totalPoints[match.Shiro.Value] += match.ShiroScore;
-                }
+                // In heap order the final is at depth zero, its children are the semifinals, and so on.
+                var depth = BitOperations.Log2((uint)position + 1);
+                RecordRound(match.Aka, match.AkaScore, depth);
+                RecordRound(match.Shiro, match.ShiroScore, depth);
             }
 
             var winnerId = _category.BracketMatches[0].WinnerId;
 
             var orderedParticipants = _category.Participants
                 .OrderByDescending(p => winnerId.HasValue && p.Id == winnerId.Value)
-                .ThenByDescending(p => totalPoints.TryGetValue(p.Id, out int points) ? points : 0)
+                .ThenBy(p => standings[p.Id].RoundDepth)
+                .ThenByDescending(p => standings[p.Id].Points)
                 .ThenBy(p => p.FullName)
                 .ToList();
 
@@ -495,6 +491,12 @@ namespace KarateTournamentApp.ViewModels
             }
 
             _category.FinalResults = finalResults;
+
+            void RecordRound(int? participantId, short points, int depth)
+            {
+                if (participantId is int id && standings.TryGetValue(id, out var current))
+                    standings[id] = (Math.Min(depth, current.RoundDepth), current.Points + points);
+            }
         }
     }
 }

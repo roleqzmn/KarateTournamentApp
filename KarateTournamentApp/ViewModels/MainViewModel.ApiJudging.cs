@@ -218,8 +218,18 @@ public partial class MainViewModel
                 await _api!.SubmitIndividualResultsAsync(session.CategoryId, new(session.Token, results));
             }
             _sessions.Delete(session.CategoryId);
+            try
+            {
+                ShowApiSnapshot(await _api.GetSnapshotAsync());
+            }
+            catch (Exception error) when (error is InvalidOperationException or InvalidDataException or IOException)
+            {
+                _dialogService.ShowMessage(
+                    $"Wyniki zapisano na serwerze. Nie udało się odświeżyć kolejki. Wybierz „Pobierz turniej z API”.\n\n{error.Message}",
+                    "Wyniki", DialogButtons.Ok, DialogIcon.Warning);
+                return;
+            }
             _dialogService.ShowMessage("Wyniki zapisano na serwerze.", "Wyniki");
-            ShowApiSnapshot(await _api.GetSnapshotAsync());
         }
         finally
         {

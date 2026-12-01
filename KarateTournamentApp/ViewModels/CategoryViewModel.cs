@@ -323,7 +323,11 @@ namespace KarateTournamentApp.ViewModels
                 Refresh();
             };
             if (onClosed is not null)
-                AttachCheckpoint(judgeHandle, onClosed);
+                AttachCheckpoint(judgeHandle, () =>
+                {
+                    scoreboardViewModel.RefreshClock();
+                    onClosed();
+                });
             return judgeHandle;
         }
 

@@ -435,8 +435,10 @@ public sealed class OrganizerDashboardTests
         }
     }
 
-    [Fact]
-    public async Task GrapplingUsesTheCombatPanelAndPublishesItsOwnBracket()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task GrapplingUsesTheCombatPanelAndPublishesItsOwnBracket(bool refreshSucceeded)
     {
         var second = Participant with { Id = 2, FirstName = "Drugi" };
         var dto = Category with { CategoryType = CategoryType.Grappling, Name = "Grappling",
@@ -475,7 +477,10 @@ public sealed class OrganizerDashboardTests
             using var http = new HttpClient(responses);
             var judge = await LoadAsync(http, responses, judge: true, dialogs: dialogs, sessionStore: store, snapshot: snapshot);
             responses.Enqueue(HttpStatusCode.NoContent);
-            responses.EnqueueJson(snapshot with { Categories = [dto with { IsFinished = true }] });
+            if (refreshSucceeded)
+                responses.EnqueueJson(snapshot with { Categories = [dto with { IsFinished = true }] });
+            else
+                responses.Enqueue(HttpStatusCode.ServiceUnavailable);
 
             await Assert.IsType<AsyncRelayCommand<JudgingSession>>(judge.SubmitApiJudgingCommand)
                 .ExecuteAsync(Assert.Single(judge.JudgingSessions));
@@ -485,12 +490,89 @@ public sealed class OrganizerDashboardTests
             Assert.Equal(4, Assert.Single(request.Matches!).AkaScore);
             Assert.Equal(new[] { Participant.Id, second.Id }, request.RankedParticipantIds);
             Assert.Empty(judge.JudgingSessions);
+            Assert.Null(store.Load(category.Id));
+            var message = Assert.Single(dialogs.Messages);
+            Assert.StartsWith("Wyniki zapisano na serwerze.", message.Text);
+            Assert.Equal(refreshSucceeded ? DialogIcon.Information : DialogIcon.Warning, message.Icon);
+            Assert.Equal(!refreshSucceeded, message.Text.Contains("Nie udało się odświeżyć kolejki."));
         }
         finally
         {
             if (Directory.Exists(folder))
                 Directory.Delete(folder, recursive: true);
         }
+    }
+
+    [Theory]
+    [InlineData(CategoryType.Kumite)]
+    [InlineData(CategoryType.Grappling)]
+    public void BracketClassificationRanksTheFinalistAheadOfAHigherScoringSemifinalist(CategoryType discipline)
+    {
+        var participants = Enumerable.Range(1, 8).Select(id => Participant with { Id = id, FirstName = $"Zawodnik {id}" }).ToArray();
+        var snapshot = new TournamentSnapshotDto(participants,
+            [Category with { CategoryType = discipline, ParticipantIds = participants.Select(person => person.Id).ToArray() }]);
+        var category = TournamentSnapshotMapper.MapCategories(snapshot).Single().Category;
+        category.BracketMatches =
+        [
+            Match(1, 2, null, 1, 0),
+            Match(1, 3, 1, 6, 5), Match(2, 4, 2, 1, 0),
+            Match(1, 5, 1, 6, 5), Match(3, 6, 3, 6, 5), Match(2, 7, 2, 1, 0), Match(4, 8, 4, 1, 0)
+        ];
+        var manager = new CompetitionManagerViewModel(category, new ImportDialogs(string.Empty), preserveBracket: true);
+
+        manager.FinishMatchCommand.Execute(null);
+
+        Assert.True(category.IsFinished);
+        Assert.Equal(Enumerable.Range(1, 8), category.FinalResults.Select(result => result.Participant.Id));
+
+        static KarateTournamentApp.Models.ShobuSanbonMatch Match(int aka, int shiro, int? winner, short akaScore, short shiroScore) =>
+            new(aka, shiro) { WinnerId = winner, IsFinished = winner.HasValue, AkaScore = akaScore, ShiroScore = shiroScore };
+    }
+
+    [Fact]
+    public void BoutClockUsesElapsedTimeAndFreezesExactlyOnPause()
+    {
+        var second = Participant with { Id = 2 };
+        var snapshot = new TournamentSnapshotDto([Participant, second],
+            [Category with { CategoryType = CategoryType.Kumite, ParticipantIds = [Participant.Id, second.Id] }]);
+        var category = TournamentSnapshotMapper.MapCategories(snapshot).Single().Category;
+        var dialogs = new ImportDialogs(string.Empty);
+        var manager = new CompetitionManagerViewModel(category, dialogs);
+        var match = Assert.IsType<KarateTournamentApp.Models.ShobuSanbonMatch>(manager.CurrentMatch);
+        var clock = new TestClock();
+        var scoreboard = new ScoreboardViewModel(manager, clock);
+        var panel = new ScoreboardJudgeViewModel(manager, dialogs, scoreboard);
+        try
+        {
+            scoreboard.StartTimer();
+            clock.Advance(TimeSpan.FromSeconds(2.4));
+            scoreboard.RefreshClock();
+            Assert.Equal(177.6, match.TimeRemaining, 6);
+
+            clock.Advance(TimeSpan.FromSeconds(0.9));
+            scoreboard.StopTimer();
+            clock.Advance(TimeSpan.FromSeconds(12));
+            scoreboard.RefreshClock();
+            Assert.Equal(176.7, match.TimeRemaining, 6);
+
+            scoreboard.StartTimer();
+            clock.Advance(TimeSpan.FromSeconds(1.7));
+            scoreboard.RefreshClock();
+            Assert.Equal(175, match.TimeRemaining, 6);
+            panel.SetTimeCommand.Execute("0:01");
+            Assert.False(match.IsRunning);
+
+            scoreboard.StartTimer();
+            clock.Advance(TimeSpan.FromMilliseconds(900));
+            scoreboard.RefreshClock();
+            Assert.Equal("00:01", scoreboard.TimeDisplay);
+            clock.Advance(TimeSpan.FromMilliseconds(100));
+            scoreboard.RefreshClock();
+            Assert.Equal("00:00", scoreboard.TimeDisplay);
+            Assert.False(match.IsRunning);
+            Assert.Equal("Start", panel.TimerToggleText);
+        }
+        finally { scoreboard.StopTimer(); }
     }
 
     [Theory]
@@ -567,12 +649,25 @@ public sealed class OrganizerDashboardTests
 
     private sealed class ImportDialogs(string path, string? station = null) : IDialogService
     {
-        public DialogResult ShowMessage(string message, string title, DialogButtons buttons, DialogIcon icon) =>
-            buttons == DialogButtons.YesNo ? DialogResult.Yes : DialogResult.Ok;
+        public List<(string Text, DialogIcon Icon)> Messages { get; } = [];
+
+        public DialogResult ShowMessage(string message, string title, DialogButtons buttons, DialogIcon icon)
+        {
+            Messages.Add((message, icon));
+            return buttons == DialogButtons.YesNo ? DialogResult.Yes : DialogResult.Ok;
+        }
 
         public string ShowOpenFileDialog(string title, string filter) => path;
         public string? ShowTextInput(string title, string prompt, string defaultValue) => station ?? throw new NotSupportedException();
         public string? ShowSaveFileDialog(string title, string filter, string defaultFileName) => throw new NotSupportedException();
+    }
+
+    private sealed class TestClock : TimeProvider
+    {
+        private long _timestamp;
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+        public override long GetTimestamp() => _timestamp;
+        public void Advance(TimeSpan by) => _timestamp += by.Ticks;
     }
 
     private sealed class TestApi : HttpMessageHandler
